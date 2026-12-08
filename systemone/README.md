@@ -77,19 +77,20 @@ survive the parse. Load a decision GGUF, such as Julia-1 Q8_0. A chat model retu
 ## Configuration
 
 `Client::builder()` resolves settings in this order: explicit builder call, then
-environment variable, then the selected provider's default. `.subq()` selects SubQ
-(`SUBQ_API_KEY`, `https://api.subq.ai`, `subq-snap-latest`); the default is TypeSafe
-(`TYPESAFE_API_KEY`, `https://api.typesafe.ai`, `jev-latest`). `.typesafe()` selects it
-back.
+environment variable, then the selected provider's default. Presets are `.typesafe()`
+(the default), `.subq()`, `.regolo()`, and `.cloudflare(account_id)`; the last posts the
+System One body to Cloudflare's `.../ai/run/@cf/cloudflare/{model}` endpoint.
 
 | Setting | Builder method | Environment variable | Default |
 |---------|-----------------|-----------------------|---------|
-| Provider preset | `.subq()` / `.typesafe()` | — | TypeSafe |
-| API key | `.api_key(..)` | `TYPESAFE_API_KEY` / `SUBQ_API_KEY` | *(required)* |
+| Provider preset | `.typesafe()` / `.subq()` / `.regolo()` / `.cloudflare(..)` | — | TypeSafe |
+| API key | `.api_key(..)` | `TYPESAFE_API_KEY` / `SUBQ_API_KEY` / `REGOLO_API_KEY` / `CLOUDFLARE_API_TOKEN` | *(required)* |
 | Base URL | `.base_url(..)` | `TYPESAFE_BASE_URL` | provider host |
 | Default model | `.default_model(..)` | `TYPESAFE_DEFAULT_MODEL` | provider model |
 | Timeout per attempt | `.timeout(..)` | — | 10s |
 | Retry policy | `.retry(..)` | — | see `RetryPolicy::default` |
+
+`CLOUDFLARE_AUTH_TOKEN` is read when `CLOUDFLARE_API_TOKEN` is unset.
 
 ## Errors and retries
 

@@ -117,6 +117,8 @@ pub struct SystemOneRequest {
     /// Text, a JSON object or array, or `null` to evaluate.
     pub state: EntryType,
     /// Images to evaluate alongside `state`; empty sends none.
+    /// SubQ sends `{mediaType, base64}`, Cloudflare data URLs, and Regolo `assets`
+    /// keyed `img_0`, `img_1`, ... (reference those ids in `state`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<Image>,
     /// Nonempty questions keyed by the names used to identify their answers.
