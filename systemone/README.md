@@ -69,9 +69,10 @@ the number's digits. The default dialect is `POST /v1/systemone`. That is the ro
 | `cargo run --example local -p systemone` | `POST /v1/systemone` on `TYPESAFE_BASE_URL`, or `http://127.0.0.1:8080`. |
 | `cargo run --example openai -p systemone` | OpenAI Decisions. Needs `OPENAI_API_KEY`. |
 
-`local` does not call `GET /v1/models`. llama.cpp's list is the OpenAI shape, which
-`ModelCard` does not parse. Load a decision GGUF, such as Julia-1 Q8_0. A chat
-model returns 501. One loaded model ignores the request's `model` field.
+`local` does not call `GET /v1/models`. llama.cpp's list is the OpenAI shape, so
+`Client::models` reads its `data` entries, but only `id`, `name`, and `owned_by`
+survive the parse. Load a decision GGUF, such as Julia-1 Q8_0. A chat model returns
+501. One loaded model ignores the request's `model` field.
 
 ## Configuration
 
