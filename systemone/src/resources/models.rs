@@ -16,6 +16,22 @@ struct ModelsWire {
     data: Vec<ModelCard>,
 }
 
+impl ModelsWire {
+    fn into_cards(self) -> Vec<ModelCard> {
+        let mut cards = if self.models.is_empty() {
+            self.data
+        } else {
+            self.models
+        };
+        for card in &mut cards {
+            if card.name.is_empty() {
+                card.name = card.id.clone().unwrap_or_default();
+            }
+        }
+        cards
+    }
+}
+
 /// Access to the models API resource, borrowed from [`Client::models`].
 pub struct Models<'a> {
     client: &'a Client,
@@ -32,11 +48,7 @@ impl<'a> Models<'a> {
             .client
             .request(Method::GET, "/v1/models", None::<&()>)
             .await?;
-        Ok(if wire.models.is_empty() {
-            wire.data
-        } else {
-            wire.models
-        })
+        Ok(wire.into_cards())
     }
 }
 
@@ -50,14 +62,16 @@ mod tests {
             r#"{"models":[{"name":"jev","description":"decision","release_date":"2026-01-01"}]}"#,
         )
         .unwrap();
-        assert_eq!(typesafe.models[0].name, "jev");
-        assert!(typesafe.data.is_empty());
+        let cards = typesafe.into_cards();
+        assert_eq!(cards[0].name, "jev");
+        assert_eq!(cards[0].description, "decision");
 
         let subq: ModelsWire = serde_json::from_str(
-            r#"{"object":"list","data":[{"id":"subq-snap-1.3","name":"SubQ Snap 1.3","owned_by":"subquadratic"}]}"#,
+            r#"{"object":"list","data":[{"id":"subq-snap-1.3","name":"SubQ Snap 1.3"},{"id":"clef-flash"}]}"#,
         )
         .unwrap();
-        assert!(subq.models.is_empty());
-        assert_eq!(subq.data[0].id.as_deref(), Some("subq-snap-1.3"));
+        let cards = subq.into_cards();
+        assert_eq!(cards[0].name, "SubQ Snap 1.3");
+        assert_eq!(cards[1].name, "clef-flash");
     }
 }
