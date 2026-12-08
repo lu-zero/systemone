@@ -24,7 +24,15 @@ pub use types::{
 /// Hosted model metadata, as returned by `GET /v1/models`.
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct ModelCard {
+    /// Model ID on hosts that list one separately, such as SubQ; `None` on TypeSafe.
+    #[serde(default)]
+    pub id: Option<String>,
     pub name: String,
+    #[serde(default)]
     pub description: String,
+    #[serde(default)]
     pub release_date: String,
+    /// Organization that owns the model, on OpenAI-compatible hosts.
+    #[serde(default)]
+    pub owned_by: Option<String>,
 }
