@@ -1,7 +1,7 @@
 //! Rust client for the [TypeSafe AI](https://typesafe.ai) `systemone` API.
 //!
-//! Set `TYPESAFE_API_KEY` in your environment, or `SUBQ_API_KEY` and use
-//! `Client::builder().subq()`, then:
+//! Set the provider's key in your environment (`TYPESAFE_API_KEY` by default), or
+//! `SUBQ_API_KEY` with `Client::builder().subq()`, then:
 //!
 //! ```no_run
 //! use std::collections::BTreeMap;

@@ -11,7 +11,7 @@ use serde::de::DeserializeOwned;
 use systemone_core::{Answer, Dialect, RetryPolicy, SystemOneRequest, SystemOneResult, dialect};
 use tracing::{debug, info};
 
-use crate::config::ClientBuilder;
+use crate::config::{ClientBuilder, Provider};
 use crate::error::Error;
 use crate::resources::models::Models;
 
@@ -36,6 +36,7 @@ pub struct Client {
     pub default_headers: BTreeMap<String, String>,
     /// Decision API this client posts to.
     pub dialect: Dialect,
+    pub(crate) provider: Provider,
     pub(crate) http: reqwest::Client,
     pub(crate) rng: Mutex<fastrand::Rng>,
 }
@@ -79,14 +80,12 @@ impl Client {
         request
             .model
             .get_or_insert_with(|| self.default_model.clone());
-        let (path, body) = match self.dialect {
-            Dialect::SystemOne => ("/v1/systemone", serde_json::to_vec(&request)?),
-            Dialect::OpenAi => (dialect::DECISIONS_PATH, dialect::encode(&request)?),
-        };
-        let text = self.send(Method::POST, path, Some(&body)).await?;
-        let value = match self.dialect {
-            Dialect::SystemOne => serde_json::from_str(&text)?,
-            Dialect::OpenAi => dialect::decode(&text, &request.questions)?,
+        let wire = wire_for(&self.provider, self.dialect);
+        let (path, body) = encode_request(&self.provider, wire, &request)?;
+        let text = self.send(Method::POST, &path, Some(&body)).await?;
+        let value = match wire {
+            Wire::SystemOne => serde_json::from_str(&text)?,
+            Wire::OpenAi => dialect::decode(&text, &request.questions)?,
         };
         Ok(serde_json::from_value(value)?)
     }
@@ -205,4 +204,139 @@ fn retry_after(headers: &HeaderMap) -> Option<Duration> {
         .and_then(|v| v.to_str().ok())
         .and_then(|s| s.parse::<u64>().ok())
         .map(Duration::from_secs)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Wire {
+    SystemOne,
+    OpenAi,
+}
+
+fn wire_for(provider: &Provider, dialect: Dialect) -> Wire {
+    if matches!(provider, Provider::Cloudflare { .. }) {
+        return Wire::SystemOne;
+    }
+    match dialect {
+        Dialect::SystemOne => Wire::SystemOne,
+        Dialect::OpenAi => Wire::OpenAi,
+    }
+}
+
+fn encode_request(
+    provider: &Provider,
+    wire: Wire,
+    request: &SystemOneRequest,
+) -> Result<(String, Vec<u8>), Error> {
+    match wire {
+        Wire::SystemOne => {
+            let path = match provider {
+                Provider::Cloudflare { account_id } => format!(
+                    "/client/v4/accounts/{account_id}/ai/run/@cf/cloudflare/{}",
+                    request.model.as_deref().unwrap_or_default()
+                ),
+                _ => "/v1/systemone".to_string(),
+            };
+            Ok((path, systemone_body(provider, request)?))
+        }
+        Wire::OpenAi => Ok((
+            dialect::DECISIONS_PATH.to_string(),
+            dialect::encode(request)?,
+        )),
+    }
+}
+
+fn systemone_body(provider: &Provider, request: &SystemOneRequest) -> Result<Vec<u8>, Error> {
+    let mut body = serde_json::to_value(request)?;
+    if !request.images.is_empty() {
+        match provider {
+            Provider::Cloudflare { .. } => {
+                let images: Vec<_> = request
+                    .images
+                    .iter()
+                    .map(|image| format!("data:{};base64,{}", image.media_type, image.base64))
+                    .collect();
+                body["images"] = serde_json::json!(images);
+            }
+            Provider::Regolo => {
+                if let Some(object) = body.as_object_mut() {
+                    object.remove("images");
+                    let assets = request
+                        .images
+                        .iter()
+                        .enumerate()
+                        .map(|(index, image)| {
+                            (
+                                format!("img_{index}"),
+                                serde_json::Value::String(image.base64.clone()),
+                            )
+                        })
+                        .collect::<serde_json::Map<_, _>>();
+                    object.insert("assets".to_string(), assets.into());
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(serde_json::to_vec(&body)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use systemone_core::{Image, Questions};
+
+    fn request(images: Vec<Image>) -> SystemOneRequest {
+        SystemOneRequest {
+            state: serde_json::Value::Null,
+            images,
+            questions: Questions::new(),
+            model: Some("clef-flash".to_string()),
+        }
+    }
+
+    #[test]
+    fn cloudflare_posts_to_the_account_model_run_path() {
+        let provider = Provider::Cloudflare {
+            account_id: "abc".into(),
+        };
+        assert_eq!(wire_for(&provider, Dialect::OpenAi), Wire::SystemOne);
+        let (path, _) = encode_request(&provider, Wire::SystemOne, &request(Vec::new())).unwrap();
+        assert_eq!(
+            path,
+            "/client/v4/accounts/abc/ai/run/@cf/cloudflare/clef-flash"
+        );
+    }
+
+    #[test]
+    fn images_use_each_hosts_wire_shape() {
+        let images = vec![Image {
+            media_type: "image/png".into(),
+            base64: "AAAA".into(),
+        }];
+
+        let (_, subq) =
+            encode_request(&Provider::Subq, Wire::SystemOne, &request(images.clone())).unwrap();
+        let subq: serde_json::Value = serde_json::from_slice(&subq).unwrap();
+        assert_eq!(
+            subq["images"],
+            serde_json::json!([{"mediaType": "image/png", "base64": "AAAA"}])
+        );
+
+        let cloudflare = Provider::Cloudflare {
+            account_id: "abc".into(),
+        };
+        let (_, body) =
+            encode_request(&cloudflare, Wire::SystemOne, &request(images.clone())).unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(
+            body["images"],
+            serde_json::json!(["data:image/png;base64,AAAA"])
+        );
+
+        let (_, regolo) =
+            encode_request(&Provider::Regolo, Wire::SystemOne, &request(images)).unwrap();
+        let regolo: serde_json::Value = serde_json::from_slice(&regolo).unwrap();
+        assert!(regolo.get("images").is_none());
+        assert_eq!(regolo["assets"], serde_json::json!({"img_0": "AAAA"}));
+    }
 }
