@@ -41,6 +41,9 @@ pub fn encode(request: &SystemOneRequest) -> Result<Vec<u8>, Error> {
 }
 
 fn encode_value(request: &SystemOneRequest) -> Result<Value, Error> {
+    if !request.images.is_empty() {
+        return Err(Error::ImagesUnsupported);
+    }
     let model = request
         .model
         .as_deref()
@@ -325,11 +328,12 @@ mod tests {
 
     use super::*;
     use crate::questions::{choice, noul, score};
-    use crate::types::EntryType;
+    use crate::types::{EntryType, Image};
 
     fn request(questions: Questions) -> SystemOneRequest {
         SystemOneRequest {
             state: EntryType::from("charged twice"),
+            images: Vec::new(),
             questions,
             model: Some("gpt-6-luna".to_string()),
         }
@@ -461,6 +465,20 @@ mod tests {
             let err = encode_value(&request(questions)).unwrap_err();
             assert_eq!(err.to_string(), expected.to_string());
         }
+    }
+
+    #[test]
+    fn rejects_images_openai_cannot_represent() {
+        let mut questions = BTreeMap::new();
+        questions.insert("refund".to_string(), noul("Refund?".into(), None));
+        let mut request = request(questions);
+        request.images.push(Image {
+            media_type: "image/png".to_string(),
+            base64: "AAAA".to_string(),
+        });
+
+        let err = encode_value(&request).unwrap_err();
+        assert!(matches!(err, Error::ImagesUnsupported));
     }
 
     #[test]

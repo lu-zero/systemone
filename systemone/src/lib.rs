@@ -21,6 +21,7 @@
 //! let result = client
 //!     .system_one_raw(SystemOneRequest {
 //!         state: "I was charged twice. Please fix this ASAP.".into(),
+//!         images: Vec::new(),
 //!         questions,
 //!         model: None,
 //!     })
@@ -44,7 +45,7 @@ pub use config::{ClientBuilder, Env};
 pub use error::Error;
 pub use resources::models::Models;
 pub use systemone_core::{
-    Answer, ChoiceCriteria, ChoiceResponse, Dialect, EntryType, ModelCard, NoulCriteria,
+    Answer, ChoiceCriteria, ChoiceResponse, Dialect, EntryType, Image, ModelCard, NoulCriteria,
     NoulResponse, Question, Questions, RetryPolicy, ScoreResponse, SystemOneRequest,
     SystemOneResult, Usage, choice, choice_typed, noul, score,
 };

@@ -46,6 +46,7 @@ async fn run() -> Result<(), Error> {
     let result: systemone::SystemOneResult<Answers> = client
         .system_one(SystemOneRequest {
             state: "This is the third time I've had to email about this. Fix it now.".into(),
+            images: Vec::new(),
             questions,
             model: None,
         })

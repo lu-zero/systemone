@@ -13,6 +13,10 @@ pub enum Error {
     #[error("a model is required to send an OpenAI decision")]
     MissingModel,
 
+    /// The OpenAI dialect cannot represent images.
+    #[error("the OpenAI dialect cannot send images")]
+    ImagesUnsupported,
+
     /// An OpenAI decision question has no instructions it can send.
     #[error("question `{question}` needs instructions to send as an OpenAI decision")]
     MissingInstructions { question: String },

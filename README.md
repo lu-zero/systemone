@@ -56,6 +56,7 @@ questions.insert(
 let result = client
     .system_one_raw(SystemOneRequest {
         state: "I was charged twice. Please fix this ASAP.".into(),
+        images: Vec::new(),
         questions,
         model: None,
     })
