@@ -17,7 +17,7 @@ pub use error::Error;
 pub use questions::{choice, noul, score};
 pub use retry::RetryPolicy;
 pub use types::{
-    Answer, ChoiceResponse, EntryType, NoulCriteria, NoulResponse, Question, Questions,
+    Answer, ChoiceResponse, EntryType, Image, NoulCriteria, NoulResponse, Question, Questions,
     ScoreResponse, SystemOneRequest, SystemOneResult, Usage,
 };
 

@@ -72,6 +72,7 @@ async fn run() -> Result<(), Error> {
     let result = client
         .system_one_raw(SystemOneRequest {
             state: ticket,
+            images: Vec::new(),
             questions,
             model: None,
         })

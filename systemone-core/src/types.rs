@@ -101,14 +101,62 @@ pub struct SystemOneResult<A> {
     pub usage: Usage,
 }
 
+/// An image evaluated alongside [`SystemOneRequest::state`].
+#[derive(Debug, Clone, Serialize)]
+pub struct Image {
+    /// `image/png`, `image/jpeg`, or `image/webp`.
+    #[serde(rename = "mediaType")]
+    pub media_type: String,
+    /// File bytes as one line of base64, without a URL or `data:` prefix.
+    pub base64: String,
+}
+
 /// State and named questions for a systemone request.
 #[derive(Debug, Clone, Serialize)]
 pub struct SystemOneRequest {
     /// Text, a JSON object or array, or `null` to evaluate.
     pub state: EntryType,
+    /// Images to evaluate alongside `state`; empty sends none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<Image>,
     /// Nonempty questions keyed by the names used to identify their answers.
     pub questions: Questions,
     /// Model override; `None` uses the host's default model.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request() -> SystemOneRequest {
+        SystemOneRequest {
+            state: EntryType::Null,
+            images: Vec::new(),
+            questions: Questions::new(),
+            model: None,
+        }
+    }
+
+    #[test]
+    fn images_serialize_as_media_type_and_empty_images_are_omitted() {
+        let mut request = request();
+        assert!(
+            serde_json::to_value(&request)
+                .unwrap()
+                .get("images")
+                .is_none()
+        );
+
+        request.images.push(Image {
+            media_type: "image/png".into(),
+            base64: "AAAA".into(),
+        });
+        let value = serde_json::to_value(&request).unwrap();
+        assert_eq!(
+            value["images"],
+            serde_json::json!([{ "mediaType": "image/png", "base64": "AAAA" }])
+        );
+    }
 }
