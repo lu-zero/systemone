@@ -26,7 +26,7 @@ A `no_std` host that only needs the protocol depends on `systemone-core` directl
 the name the derive macro already uses:
 
 ```toml
-systemone = { package = "systemone-core", version = "0.2" }
+systemone = { package = "systemone-core", version = "0.3" }
 ```
 
 `systemone-macro` and `systemone-facet` solve the same problem two different ways —
