@@ -27,6 +27,8 @@ pub struct ModelCard {
     /// Model ID on hosts that list one separately, such as SubQ; `None` on TypeSafe.
     #[serde(default)]
     pub id: Option<String>,
+    /// Human-readable name; `Client::models` falls back to `id` when a host omits it.
+    #[serde(default)]
     pub name: String,
     #[serde(default)]
     pub description: String,
