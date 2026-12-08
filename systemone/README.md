@@ -77,13 +77,17 @@ survive the parse. Load a decision GGUF, such as Julia-1 Q8_0. A chat model retu
 ## Configuration
 
 `Client::builder()` resolves settings in this order: explicit builder call, then
-environment variable, then default.
+environment variable, then the selected provider's default. `.subq()` selects SubQ
+(`SUBQ_API_KEY`, `https://api.subq.ai`, `subq-snap-latest`); the default is TypeSafe
+(`TYPESAFE_API_KEY`, `https://api.typesafe.ai`, `jev-latest`). `.typesafe()` selects it
+back.
 
 | Setting | Builder method | Environment variable | Default |
 |---------|-----------------|-----------------------|---------|
-| API key | `.api_key(..)` | `TYPESAFE_API_KEY` | *(required)* |
-| Base URL | `.base_url(..)` | `TYPESAFE_BASE_URL` | `https://api.typesafe.ai` |
-| Default model | `.default_model(..)` | `TYPESAFE_DEFAULT_MODEL` | `jev-latest` |
+| Provider preset | `.subq()` / `.typesafe()` | — | TypeSafe |
+| API key | `.api_key(..)` | `TYPESAFE_API_KEY` / `SUBQ_API_KEY` | *(required)* |
+| Base URL | `.base_url(..)` | `TYPESAFE_BASE_URL` | provider host |
+| Default model | `.default_model(..)` | `TYPESAFE_DEFAULT_MODEL` | provider model |
 | Timeout per attempt | `.timeout(..)` | — | 10s |
 | Retry policy | `.retry(..)` | — | see `RetryPolicy::default` |
 

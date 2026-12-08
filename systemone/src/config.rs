@@ -11,17 +11,52 @@ use crate::error::Error;
 pub struct Env;
 
 impl Env {
-    /// Required API key; used when [`ClientBuilder::api_key`] is omitted.
+    /// Required API key; read by default and by [`ClientBuilder::typesafe`].
     pub const API_KEY: &'static str = "TYPESAFE_API_KEY";
-    /// API root; defaults to `https://api.typesafe.ai`.
+    /// API root; overrides the selected provider's host.
     pub const BASE_URL: &'static str = "TYPESAFE_BASE_URL";
-    /// Default model name; defaults to `jev-latest`.
+    /// Default model name; overrides the selected provider's model.
     pub const DEFAULT_MODEL: &'static str = "TYPESAFE_DEFAULT_MODEL";
+    /// API key read by [`ClientBuilder::subq`].
+    pub const SUBQ_API_KEY: &'static str = "SUBQ_API_KEY";
 }
 
 pub(crate) const DEFAULT_BASE_URL: &str = "https://api.typesafe.ai";
 pub(crate) const DEFAULT_MODEL: &str = "jev-latest";
+const SUBQ_BASE_URL: &str = "https://api.subq.ai";
+const SUBQ_MODEL: &str = "subq-snap-latest";
 pub(crate) const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Hosted API a [`ClientBuilder`] targets when nothing overrides it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Provider {
+    #[default]
+    TypeSafe,
+    Subq,
+}
+
+impl Provider {
+    fn key_env(self) -> &'static str {
+        match self {
+            Self::TypeSafe => Env::API_KEY,
+            Self::Subq => Env::SUBQ_API_KEY,
+        }
+    }
+
+    fn base_url(self) -> &'static str {
+        match self {
+            Self::TypeSafe => DEFAULT_BASE_URL,
+            Self::Subq => SUBQ_BASE_URL,
+        }
+    }
+
+    fn model(self) -> &'static str {
+        match self {
+            Self::TypeSafe => DEFAULT_MODEL,
+            Self::Subq => SUBQ_MODEL,
+        }
+    }
+}
 
 fn read_env(name: &str) -> Option<String> {
     std::env::var(name)
@@ -41,6 +76,7 @@ pub struct ClientBuilder {
     retry: Option<RetryPolicy>,
     default_headers: BTreeMap<String, String>,
     dialect: Dialect,
+    provider: Provider,
 }
 
 impl ClientBuilder {
@@ -86,24 +122,40 @@ impl ClientBuilder {
         self
     }
 
+    /// Target SubQ: read `SUBQ_API_KEY`, defaulting to `https://api.subq.ai` and
+    /// `subq-snap-latest`.
+    pub fn subq(mut self) -> Self {
+        self.provider = Provider::Subq;
+        self
+    }
+
+    /// Target TypeSafe, the default: read `TYPESAFE_API_KEY`, defaulting to
+    /// `https://api.typesafe.ai` and `jev-latest`.
+    pub fn typesafe(mut self) -> Self {
+        self.provider = Provider::TypeSafe;
+        self
+    }
+
     /// Resolve configuration and build the client.
     ///
     /// # Errors
-    /// Returns [`Error::MissingApiKey`] if no API key was set and `TYPESAFE_API_KEY` is unset.
+    /// Returns [`Error::MissingApiKey`] if no API key was set and the selected
+    /// provider's key variable is unset.
     pub fn build(self) -> Result<Client, Error> {
+        let provider = self.provider;
         let api_key = self
             .api_key
-            .or_else(|| read_env(Env::API_KEY))
-            .ok_or(Error::MissingApiKey(Env::API_KEY))?;
+            .or_else(|| read_env(provider.key_env()))
+            .ok_or(Error::MissingApiKey(provider.key_env()))?;
         let base_url = self
             .base_url
             .or_else(|| read_env(Env::BASE_URL))
-            .unwrap_or_else(|| DEFAULT_BASE_URL.to_string());
+            .unwrap_or_else(|| provider.base_url().to_string());
         let base_url = base_url.trim_end_matches('/').to_string();
         let default_model = self
             .default_model
             .or_else(|| read_env(Env::DEFAULT_MODEL))
-            .unwrap_or_else(|| DEFAULT_MODEL.to_string());
+            .unwrap_or_else(|| provider.model().to_string());
 
         Ok(Client {
             api_key,
@@ -147,5 +199,14 @@ mod tests {
             .build()
             .unwrap();
         assert_eq!(client.base_url, "https://example.com");
+    }
+
+    #[test]
+    fn subq_preset_selects_the_subq_profile() {
+        let builder = ClientBuilder::default().subq();
+        assert_eq!(builder.provider, Provider::Subq);
+        assert_eq!(builder.provider.key_env(), Env::SUBQ_API_KEY);
+        assert_eq!(builder.provider.base_url(), "https://api.subq.ai");
+        assert_eq!(builder.provider.model(), "subq-snap-latest");
     }
 }
